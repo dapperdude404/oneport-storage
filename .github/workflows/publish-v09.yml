@@ -1,0 +1,48 @@
+name: Publish ONEPORT v0.9 public preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-v09.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: oneport-v09-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout release package
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify release integrity
+        working-directory: releases/v0.9.0-public.1
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          unzip -t ONEPORT_Storage_Fix_v0.9.0-public.1_KernelSU.zip
+      - name: Publish experimental prerelease
+        working-directory: releases/v0.9.0-public.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=v0.9.0-public.1
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh release create "$tag" \
+            ONEPORT_Storage_Fix_v0.9.0-public.1_KernelSU.zip SHA256SUMS.txt \
+            --target "$GITHUB_SHA" \
+            --title "ONEPORT v0.9 — Native Storage Discovery Preview" \
+            --notes-file RELEASE_NOTES.md \
+            --prerelease
